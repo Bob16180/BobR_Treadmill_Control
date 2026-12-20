@@ -6172,6 +6172,34 @@ void homeform::moveTile(QString name, int newIndex, int oldIndex) {
 
 void homeform::sortTilesTimeout() { sortTiles(); }
 
+bool homeform::autoResistanceAvailable() {
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+    if (bluetoothManager && bluetoothManager->device() &&
+        bluetoothManager->device()->deviceType() == TREADMILL &&
+        !bluetoothManager->device()->virtualTreadmillControl().enabled)
+        return false;
+#endif
+    return true;
+}
+
+bool homeform::autoResistance() {
+    if (!autoResistanceAvailable())
+        return false;
+    return m_autoresistance;
+}
+
+void homeform::setAutoResistance(bool value) {
+    if (value && !autoResistanceAvailable()) {
+        value = false;
+        setToastRequested(tr("Supervised incline is unavailable for this treadmill."));
+    }
+    m_autoresistance = value;
+    m_resistanceTilesWithoutAutoResistance = false;
+    emit autoResistanceChanged(value);
+    if (bluetoothManager && bluetoothManager->device())
+        bluetoothManager->device()->setAutoResistance(value);
+}
+
 void homeform::deviceConnected(QBluetoothDeviceInfo b) {
 
     qDebug() << "deviceConnected" << bluetoothManager << engine;
@@ -6180,6 +6208,9 @@ void homeform::deviceConnected(QBluetoothDeviceInfo b) {
 
     if (bluetoothManager->device() == nullptr)
         return;
+
+    if (!autoResistanceAvailable())
+        setAutoResistance(false);
 
     // a console connected as a treadmill that is a bike or an elliptical (iConsole, Matrix). Before the guard
     // below: the driver is created again in the same session (Bluetooth off and on), and a bar about the previous

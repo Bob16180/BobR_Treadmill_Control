@@ -2063,7 +2063,9 @@ ApplicationWindow {
 
         UiNotice {
             id: popupAutoResistance
-            text: rootItem.autoResistance ? qsTr("Supervised incline enabled") : qsTr("Supervised incline disabled")
+            property bool unavailable: false
+            text: unavailable ? qsTr("Supervised incline unavailable")
+                              : (rootItem.autoResistance ? qsTr("Supervised incline enabled") : qsTr("Supervised incline disabled"))
         }
 
         Timer {
@@ -2275,10 +2277,18 @@ ApplicationWindow {
 
         ToolButton {
             id: toolButtonAutoResistance
-            Accessible.name: rootItem.autoResistance ? qsTr("Disable supervised incline") : qsTr("Enable supervised incline")
+            enabled: rootItem.autoResistanceAvailable
+            Accessible.name: !rootItem.autoResistanceAvailable ? qsTr("Supervised incline unavailable")
+                             : (rootItem.autoResistance ? qsTr("Disable supervised incline") : qsTr("Enable supervised incline"))
             icon.source: window.ui.modern ? "" : ( rootItem.autoResistance ? "icons/icons/resistance.png" : "icons/icons/pause.png")
             UiIcon { anchors.centerIn: parent; width: 24; height: 24; name: (window.ui.modern && rootItem.autoResistance ? "motion_mode" : "pause_circle"); color: window.ui.textMain; visible: window.ui.modern }
-            onClicked: { rootItem.autoResistance = !rootItem.autoResistance; console.log("supervised incline toggled " + rootItem.autoResistance); popupAutoResistance.open(); popupAutoResistanceAutoClose.running = true; }
+            onClicked: {
+                var enabling = !rootItem.autoResistance;
+                rootItem.autoResistance = enabling;
+                popupAutoResistance.unavailable = enabling && !rootItem.autoResistance;
+                popupAutoResistance.open();
+                popupAutoResistanceAutoClose.running = true;
+            }
             anchors.right: toolButtonMore.left
             anchors.verticalCenter: parent.verticalCenter
             // Modern look: a workout control, on the home page only and while the equipment is

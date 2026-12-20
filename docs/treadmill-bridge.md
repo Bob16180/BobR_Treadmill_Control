@@ -4,6 +4,8 @@ This project adapts QZ to relay treadmill telemetry to BLE FTMS clients such as 
 
 **Safety limitation: do not run this build on a treadmill.** The FitPro treadmill build selects the `nordictrackifitadbtreadmill` UDP transport, not the generic BLE ProForm path described below. Its inherited telemetry does not establish that physical belt speed is fresh. In bridge safe mode, that driver therefore disables software speed, start, stop, pause, and incline commands, and does not advertise target controls. These changes and their integration have not been built or tested end to end; the standalone tests do not test this driver.
 
+The supervised-incline toggle is intended to remain off and disabled, with an unavailable accessibility label for this driver; other enable attempts report it unavailable. Its native Android presentation and interaction have not been visually validated.
+
 ## Control and safety behavior
 
 - The FTMS treadmill control-point handler rejects speed, start/resume, and stop/pause requests as unsupported, and the virtual FTMS device does not advertise a speed range. Other device-specific command paths have not been comprehensively verified.

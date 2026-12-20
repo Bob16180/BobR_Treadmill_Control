@@ -198,6 +198,7 @@ class homeform : public QObject {
     Q_PROPERTY(QList<double> workout_resistance_points READ workout_resistance_points)
     Q_PROPERTY(double wattMaxChart READ wattMaxChart)
     Q_PROPERTY(bool autoResistance READ autoResistance NOTIFY autoResistanceChanged WRITE setAutoResistance)
+    Q_PROPERTY(bool autoResistanceAvailable READ autoResistanceAvailable NOTIFY autoResistanceChanged)
     Q_PROPERTY(bool stopRequested READ stopRequested NOTIFY stopRequestedChanged WRITE setStopRequestedChanged)
     Q_PROPERTY(bool startRequested READ startRequested NOTIFY startRequestedChanged WRITE setStartRequestedChanged)
     Q_PROPERTY(QString toastRequested READ toastRequested NOTIFY toastRequestedChanged WRITE setToastRequested)
@@ -743,16 +744,9 @@ class homeform : public QObject {
     QStringList translatedLanguages();
     QStringList bluetoothDevices();
     QStringList tile_order();
-    bool autoResistance() { return m_autoresistance; }
-    void setAutoResistance(bool value) {
-        m_autoresistance = value;
-        // the next resistance tile press with Auto Resistance off asks again
-        m_resistanceTilesWithoutAutoResistance = false;
-        emit autoResistanceChanged(value);
-        if (bluetoothManager->device()) {
-            bluetoothManager->device()->setAutoResistance(value);
-        }
-    }
+    bool autoResistanceAvailable();
+    bool autoResistance();
+    void setAutoResistance(bool value);
     void setStopRequestedChanged(bool value) {
         m_stopRequested = value;
         emit stopRequestedChanged(value);

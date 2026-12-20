@@ -37,3 +37,106 @@ jobs:
           assert activity.get(android + "label") == "QZ Treadmill Bridge"
           assert 'applicationId = "org.bob16180.qztreadmillbridge"' in Path("src/android/build.gradle").read_text()
           PY
+
+  fitpro-apk:
+    name: Build FitPro treadmill debug APK
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-fitpro]')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev qtchooser qt5-qmake qtbase5-dev-tools qtquickcontrols2-5-dev libqt5bluetooth5 libqt5widgets5 libqt5positioning5 libqt5xml5 qtconnectivity5-dev qtpositioning5-dev libqt5charts5-dev libqt5charts5 libqt5networkauth5-dev libqt5websockets5-dev libxcb-randr0-dev libxcb-xtest0-dev libxcb-xinerama0-dev libxcb-shape0-dev libxcb-xkb-dev
+      - name: Install Qt for Android
+        uses: jdpurcell/install-qt-action@v5
+        with:
+          version: '5.15.0'
+          host: linux
+          target: android
+          arch: android
+          modules: 'qtcharts qtnetworkauth qtpurchasing'
+          dir: '${{ github.workspace }}/output/android/'
+          cache: 'true'
+          cache-key-prefix: 'install-qt-action-android'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK and Qt
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;21.4.7075529" "platforms;android-37.0" "build-tools;36.0.0" --channel=3 || test "${PIPESTATUS[1]}" -eq 0
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
+          fi
+          QT_DIR="${{ github.workspace }}/output/android/Qt/5.15.0/android"
+          cp qt-patches/android/5.15.0/jar/* "$QT_DIR/jar/"
+          QT_BT_JAR="$QT_DIR/jar/QtAndroidBluetooth.jar"
+          bash qt-patches/android/5.15.0/build_qtandroid_bluetooth_jar.sh "$QT_BT_JAR" "$SDK_ROOT/platforms/android-37.0/android.jar" "$QT_BT_JAR"
+          cp qHttpServerBin/5.15.2/headers/* src/qthttpserver/src/3rdparty/http-parser/
+      - name: Set FitPro treadmill defaults
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          replacements = {
+              Path("src/settings.qml"): (
+                  '            property string nordictrack_2950_ip: ""',
+                  '            property string nordictrack_2950_ip: "localhost"',
+              ),
+              Path("src/qzsettings.cpp"): (
+                  'const QString QZSettings::default_nordictrack_2950_ip = QStringLiteral("");',
+                  'const QString QZSettings::default_nordictrack_2950_ip = QStringLiteral("localhost");',
+              ),
+          }
+          for path, (old, new) in replacements.items():
+              contents = path.read_text()
+              if contents.count(old) != 1:
+                  raise SystemExit(f"Expected one default in {path}")
+              path.write_text(contents.replace(old, new))
+          PY
+      - name: Build Qt libraries and application
+        run: |
+          export ANDROID_NDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/21.4.7075529"
+          export ANDROID_NDK="$ANDROID_NDK_ROOT"
+          lrelease src/qdomyos-zwift.pri
+          cd src/qthttpserver
+          qmake
+          make -j4
+          make install
+          cd ../..
+          qmake -spec android-clang 'ANDROID_ABIS=armeabi-v7a arm64-v8a x86 x86_64' "ANDROID_NDK_ROOT=$ANDROID_NDK_ROOT"
+          make -j4
+          make "INSTALL_ROOT=${{ github.workspace }}/output/android/" install
+      - name: Package debug APK
+        run: |
+          OUTPUT="${{ github.workspace }}/output/android"
+          QT_ANDROID_DIR="$OUTPUT/Qt/5.15.0/android"
+          export QT_ANDROID_DIR GRADLE_USER_HOME="${{ github.workspace }}/.gradle-android"
+          cp src/android-qdomyos-zwift-deployment-settings.json src/android-qdomyos-zwift-fitpro-treadmill-deployment-settings.json
+          sed -i '1s|{|{\n   "android-extra-libs": "${{ github.workspace }}/android_openssl/no-asm/latest/arm/libcrypto_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/arm/libssl_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/arm64/libcrypto_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/arm64/libssl_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/x86/libcrypto_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/x86/libssl_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/x86_64/libcrypto_1_1.so,${{ github.workspace }}/android_openssl/no-asm/latest/x86_64/libssl_1_1.so",|' src/android-qdomyos-zwift-fitpro-treadmill-deployment-settings.json
+          rsync -a --exclude build --exclude .gradle src/android/ "$OUTPUT/"
+          cd src
+          androiddeployqt --input android-qdomyos-zwift-fitpro-treadmill-deployment-settings.json --output "$OUTPUT" --android-platform android-37.0 --gradle --aux-mode
+          mkdir -p "$GRADLE_USER_HOME"
+          find "$OUTPUT" \( -name '*.properties' -o -name '*.gradle' -o -name '*.gradle.kts' \) -exec sed -i '/android\.bundle\.enableUncompressedNativeLibs/d' {} +
+          printf '\nqt5AndroidDir=%s/src/android/java\n' "$QT_ANDROID_DIR" >> "$OUTPUT/gradle.properties"
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-9.3.1/bin/gradle" -g "$GRADLE_USER_HOME" --no-daemon -p "$OUTPUT" assembleDebug
+          APK="$OUTPUT/build/outputs/apk/debug/android-debug.apk"
+          for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
+            for LIB in "libqdomyos-zwift_$ABI.so" "libQt5Core_$ABI.so"; do
+              unzip -l "$APK" "lib/$ABI/$LIB" | grep -q "$LIB"
+            done
+          done
+      - name: Upload unverified debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: treadmill-bridge-unverified-debug-apk
+          path: output/android/build/outputs/apk/debug/android-debug.apk
+          if-no-files-found: error

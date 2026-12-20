@@ -18,7 +18,9 @@ The upstream source revision used here has a generic FitPro protocol path but no
 
 ## Build
 
-The upstream Android build recipe is the `fitpro-build` job in [`.github/workflows/main.yml`](../.github/workflows/main.yml). This repository's default branch does not yet contain that workflow, so GitHub does not currently offer it for manual dispatch. The separate [Treadmill bridge checks workflow](../.github/workflows/treadmill-bridge-checks.yml) runs focused policy and Android identity checks; it does not build an APK. Do not treat it as Android or treadmill compatibility evidence.
+The [Treadmill bridge checks workflow](../.github/workflows/treadmill-bridge-checks.yml) runs focused policy and Android identity checks. It also attempts a FitPro treadmill debug APK build when a push to `bob16180-qz-treadmill-bridge` has `[build-fitpro]` in the head commit message; other pushes skip that build. The job follows the upstream `fitpro-build` recipe in [`.github/workflows/main.yml`](../.github/workflows/main.yml). This repository's default branch does not contain those workflows, so they cannot currently be manually dispatched from GitHub.
+
+The APK job is not yet verified. Even a successful build or an uploaded `treadmill-bridge-unverified-debug-apk` artifact would not establish safe operation or compatibility with this treadmill or either training app. Debug APKs use a temporary runner-generated signing key and may not be updatable across builds. Do not install an unverified artifact on the treadmill.
 
 For a local build, use the same toolchain and steps as that workflow:
 

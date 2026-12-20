@@ -6209,6 +6209,7 @@ void homeform::deviceConnected(QBluetoothDeviceInfo b) {
     if (bluetoothManager->device() == nullptr)
         return;
 
+    emit autoResistanceAvailableChanged();
     if (!autoResistanceAvailable())
         setAutoResistance(false);
 

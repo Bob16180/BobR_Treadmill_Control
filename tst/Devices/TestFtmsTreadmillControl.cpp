@@ -6,6 +6,7 @@
 #include "characteristics/characteristicnotifier2acd.h"
 #include "characteristics/characteristicwriteprocessor2ad9.h"
 #include "devices/elliptical.h"
+#include "devices/ftmsbike/ftmsbike.h"
 #include "devices/ypootreadmill/ypoom5control.h"
 #include "devices/treadmill.h"
 #include "devices/horizontreadmill/horizontreadmill.h"
@@ -160,9 +161,12 @@ class NordictrackUdpSafetyTestDevice : public nordictrackifitadbtreadmill {
         requestSpeed = 5;
         requestInclination = 2;
         requestStart = 1;
+        requestStop = 1;
+        requestPause = 1;
     }
     bool commandsCleared() const {
-        return requestSpeed == -1 && requestInclination == -100 && requestStart == -1;
+        return requestSpeed == -1 && requestInclination == -100 && requestStart == -1 && requestStop == -1 &&
+               requestPause == -1;
     }
 };
 
@@ -184,9 +188,12 @@ TEST_F(FtmsTreadmillControlTest, NordictrackUdpRejectsControlDespiteReportedOrEx
     }
     device.speedSensor(8);
     EXPECT_FALSE(device.machineIsMoving());
-    QByteArray reply;
-    ASSERT_EQ(udpProcessor.writeProcess(0x2AD9, QByteArray::fromHex("00"), reply), CP_OK);
-    EXPECT_EQ(reply, QByteArray::fromHex("800002"));
+    for (const char *packet : {"00", "027800", "07", "0801"}) {
+        const QByteArray command = QByteArray::fromHex(packet);
+        QByteArray reply;
+        ASSERT_EQ(udpProcessor.writeProcess(0x2AD9, command, reply), CP_OK);
+        EXPECT_EQ(reply, QByteArray::fromHex("80") + command.left(1) + QByteArray::fromHex("02"));
+    }
 
     device.queueCommands();
     ASSERT_TRUE(QMetaObject::invokeMethod(&device, "update", Qt::DirectConnection));

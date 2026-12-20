@@ -198,7 +198,7 @@ class homeform : public QObject {
     Q_PROPERTY(QList<double> workout_resistance_points READ workout_resistance_points)
     Q_PROPERTY(double wattMaxChart READ wattMaxChart)
     Q_PROPERTY(bool autoResistance READ autoResistance NOTIFY autoResistanceChanged WRITE setAutoResistance)
-    Q_PROPERTY(bool autoResistanceAvailable READ autoResistanceAvailable NOTIFY autoResistanceChanged)
+    Q_PROPERTY(bool autoResistanceAvailable READ autoResistanceAvailable NOTIFY autoResistanceAvailableChanged)
     Q_PROPERTY(bool stopRequested READ stopRequested NOTIFY stopRequestedChanged WRITE setStopRequestedChanged)
     Q_PROPERTY(bool startRequested READ startRequested NOTIFY startRequestedChanged WRITE setStartRequestedChanged)
     Q_PROPERTY(QString toastRequested READ toastRequested NOTIFY toastRequestedChanged WRITE setToastRequested)
@@ -1786,6 +1786,7 @@ public:
     void currentSpeedChanged(double value);
     void mapsVisibleChanged(bool value);
     void autoResistanceChanged(bool value);
+    void autoResistanceAvailableChanged();
     void pelotonLoginChanged(int ok);    
     void pzpLoginChanged(int ok);
     void zwiftLoginChanged(int ok);

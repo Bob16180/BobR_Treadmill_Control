@@ -1,13 +1,14 @@
 # QZ Treadmill Bridge
 
-This Android build adapts QZ to relay a supported treadmill's telemetry to BLE FTMS clients such as Zwift and MyWhoosh. It preserves the upstream QZ transport and data path and adds a safety-limited control policy.
+This project adapts QZ to relay treadmill telemetry to BLE FTMS clients such as Zwift and MyWhoosh. Its transport and control behavior have not been verified on the target treadmill.
+
+**Safety limitation: do not run this build on a treadmill.** The FitPro treadmill build selects the `nordictrackifitadbtreadmill` UDP transport, not the generic BLE ProForm path described below. Its inherited telemetry does not establish that physical belt speed is fresh. In bridge safe mode, that driver therefore disables software speed, start, stop, pause, and incline commands, and does not advertise target controls. These changes and their integration have not been built or tested end to end; the standalone tests do not test this driver.
 
 ## Control and safety behavior
 
-- Treadmill speed and belt start remain under physical-console control. FTMS speed, start/resume, and stop/pause requests are rejected as unsupported; no speed range is advertised.
-- The virtual FTMS device advertises incline control only. Incline requests are accepted only after the user enables **Supervised incline** and the treadmill reports physical motion at or above 0.5 km/h.
-- Incline targets are clamped to the configured limits and advanced by at most 0.5 percentage points no more often than once every five seconds. The device driver also checks its reported hardware limits. A stopped belt, disabled supervision, invalid telemetry, or invalid limits cancels pending incline changes.
-- On the FitPro generic path, the control-arm handshake is entered only after a supervised incline request while the physical treadmill is already moving. It does not issue a belt-start or speed command.
+- The FTMS treadmill control-point handler rejects speed, start/resume, and stop/pause requests as unsupported, and the virtual FTMS device does not advertise a speed range. Other device-specific command paths have not been comprehensively verified.
+- On other treadmill drivers, the incline code is intended to require **Supervised incline** and a reported speed of at least 0.5 km/h, clamp targets to configured limits, and advance them by at most 0.5 percentage points no more often than once every five seconds. These are not verified safety guarantees.
+- The generic BLE ProForm path has a separate incline-control handshake and checks reported hardware limits. It is not the UDP transport selected by the FitPro treadmill build, and neither path has been validated on the target device.
 - Use the treadmill's physical stop control and safety key. Software cannot replace them. The physical speed/start buttons remain the way to begin and set belt speed.
 
 ## Compatibility status
@@ -18,7 +19,7 @@ The upstream source revision used here has a generic FitPro protocol path but no
 
 ## Build
 
-The [Treadmill bridge checks workflow](../.github/workflows/treadmill-bridge-checks.yml) runs focused policy and Android identity checks. It also attempts a FitPro treadmill debug APK build when a push to `bob16180-qz-treadmill-bridge` has `[build-fitpro]` in the head commit message; other pushes skip that build. The job follows the upstream `fitpro-build` recipe in [`.github/workflows/main.yml`](../.github/workflows/main.yml). This repository's default branch does not contain those workflows, so they cannot currently be manually dispatched from GitHub.
+The [Treadmill bridge checks workflow](../.github/workflows/treadmill-bridge-checks.yml) runs focused policy and Android identity checks. It also attempts a FitPro treadmill debug APK build and a Linux UDP-driver regression test when a push to `bob16180-qz-treadmill-bridge` has `[build-fitpro]` in the head commit message; other pushes skip those jobs. The jobs follow the upstream recipes in [`.github/workflows/main.yml`](../.github/workflows/main.yml). This repository's default branch does not contain those workflows, so they cannot currently be manually dispatched from GitHub.
 
 The APK job is not yet verified. Even a successful build or an uploaded `treadmill-bridge-unverified-debug-apk` artifact would not establish safe operation or compatibility with this treadmill or either training app. Debug APKs use a temporary runner-generated signing key and may not be updatable across builds. Do not install an unverified artifact on the treadmill.
 

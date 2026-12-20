@@ -87,7 +87,9 @@ int CharacteristicWriteProcessor2AD9::writeProcess(quint16 uuid, const QByteArra
                 reply.append(result);
             };
 
-            if (cmd == FTMS_REQUEST_CONTROL) {
+            if (!treadmillDevice->virtualTreadmillControl().enabled) {
+                appendFtmsReply(FTMS_NOT_SUPPORTED);
+            } else if (cmd == FTMS_REQUEST_CONTROL) {
                 emit ftmsCharacteristicChanged(QLowEnergyCharacteristic(), data);
                 appendFtmsReply(FTMS_SUCCESS);
             } else if (cmd == FTMS_SET_TARGET_INCLINATION) {

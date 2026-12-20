@@ -9,6 +9,7 @@
 #include "devices/ypootreadmill/ypoom5control.h"
 #include "devices/treadmill.h"
 #include "devices/horizontreadmill/horizontreadmill.h"
+#include "devices/nordictrackifitadbtreadmill/nordictrackifitadbtreadmill.h"
 #include "devices/kingsmithr2treadmill/kingsmithnativesteps.h"
 #include "devices/treadmillbridgesafety.h"
 
@@ -149,6 +150,57 @@ TEST_F(FtmsTreadmillControlTest, TreadmillAdvertisesInclineButNotSpeedControl) {
     EXPECT_TRUE(control.enabled);
     EXPECT_TRUE(control.speedRange.isEmpty());
     EXPECT_FALSE(control.inclineRange.isEmpty());
+}
+
+class NordictrackUdpSafetyTestDevice : public nordictrackifitadbtreadmill {
+  public:
+    NordictrackUdpSafetyTestDevice() : nordictrackifitadbtreadmill(false, false) {}
+    void reportDisplayedSpeed(double speed) { Speed = speed; }
+    void queueCommands() {
+        requestSpeed = 5;
+        requestInclination = 2;
+        requestStart = 1;
+    }
+    bool commandsCleared() const {
+        return requestSpeed == -1 && requestInclination == -100 && requestStart == -1;
+    }
+};
+
+TEST_F(FtmsTreadmillControlTest, NordictrackUdpRejectsControlDespiteReportedOrExternalSpeed) {
+    settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
+    settings.qsettings.setValue(QZSettings::nordictrack_ifit_adb_remote, false);
+    NordictrackUdpSafetyTestDevice device;
+    CharacteristicWriteProcessor2AD9 udpProcessor{1, 0, &device, nullptr};
+    device.setAutoResistance(true);
+    EXPECT_FALSE(device.virtualTreadmillControl().enabled);
+    EXPECT_FALSE(device.canStartStop());
+
+    for (double speed : {0.0, 5.0}) {
+        device.reportDisplayedSpeed(speed);
+        EXPECT_FALSE(device.machineIsMoving());
+        QByteArray reply;
+        ASSERT_EQ(udpProcessor.writeProcess(0x2AD9, QByteArray::fromHex("030a00"), reply), CP_OK);
+        EXPECT_EQ(reply, QByteArray::fromHex("800302"));
+    }
+    device.speedSensor(8);
+    EXPECT_FALSE(device.machineIsMoving());
+    QByteArray reply;
+    ASSERT_EQ(udpProcessor.writeProcess(0x2AD9, QByteArray::fromHex("00"), reply), CP_OK);
+    EXPECT_EQ(reply, QByteArray::fromHex("800002"));
+
+    device.queueCommands();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&device, "update", Qt::DirectConnection));
+    EXPECT_TRUE(device.commandsCleared());
+
+    QUdpSocket observer;
+    ASSERT_TRUE(observer.bind(QHostAddress::LocalHost, 8003));
+    QUdpSocket telemetry;
+    const QByteArray packet("Changed KPH 5.0\n");
+    ASSERT_EQ(telemetry.writeDatagram(packet, QHostAddress::LocalHost, 8002), packet.size());
+    device.queueCommands();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&device, "processPendingDatagrams", Qt::DirectConnection));
+    EXPECT_TRUE(device.commandsCleared());
+    EXPECT_FALSE(observer.waitForReadyRead(200));
 }
 
 TEST_F(FtmsTreadmillControlTest, SharedDecoderPreservesEllipticalInclineRouting) {

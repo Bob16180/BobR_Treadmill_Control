@@ -272,6 +272,14 @@ void nordictrackifitadbtreadmill::processPendingDatagrams() {
             }
         }
 
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+        if (requestSpeed != -1 || requestInclination != -100 || requestStart != -1 || requestStop != -1 ||
+            requestPause != -1)
+            qWarning() << "Ignoring control commands for the unverified iFit UDP treadmill";
+        requestSpeed = -1;
+        requestInclination = -100;
+        requestStart = requestStop = requestPause = -1;
+#else
         double inc = qRound(requestInclination / 0.5) * 0.5;
         if(inc == currentInclination().value()) {
             qDebug() << "ignoring inclination" << requestInclination;
@@ -408,6 +416,7 @@ void nordictrackifitadbtreadmill::processPendingDatagrams() {
             int ret = socket->writeDatagram(message, message.size(), sender, 8003);
             qDebug() << QString::number(ret) + " >> " + message;
         }
+#endif
 
         if (watts(weight))
             KCal +=
@@ -539,6 +548,14 @@ void nordictrackifitadbtreadmill::update() {
         // updateDisplay(elapsed);
     }
 
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+    if (requestSpeed != -1 || requestInclination != -100 || requestStart != -1 || requestStop != -1 ||
+        requestPause != -1)
+        qWarning() << "Ignoring control commands for the unverified iFit UDP treadmill";
+    requestSpeed = -1;
+    requestInclination = -100;
+    requestStart = requestStop = requestPause = -1;
+#else
     if (requestStart != -1) {
         emit debug(QStringLiteral("starting..."));
 
@@ -628,6 +645,7 @@ void nordictrackifitadbtreadmill::update() {
 
         requestPause = -1;
     }
+#endif
 }
 
 void nordictrackifitadbtreadmill::changeInclinationRequested(double grade, double percentage) {
@@ -639,12 +657,32 @@ void nordictrackifitadbtreadmill::changeInclinationRequested(double grade, doubl
 
 bool nordictrackifitadbtreadmill::connected() { return true; }
 
+bool nordictrackifitadbtreadmill::machineIsMoving() {
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+    return false;
+#else
+    return treadmill::machineIsMoving();
+#endif
+}
+
+bluetoothdevice::VirtualTreadmillControl nordictrackifitadbtreadmill::virtualTreadmillControl() const {
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+    return {};
+#else
+    return treadmill::virtualTreadmillControl();
+#endif
+}
+
 bool nordictrackifitadbtreadmill::canStartStop() {
+#ifdef QZ_TREADMILL_BRIDGE_SAFE_MODE
+    return false;
+#else
     QSettings settings;
     bool nordictrack_ifit_adb_remote =
         settings.value(QZSettings::nordictrack_ifit_adb_remote, QZSettings::default_nordictrack_ifit_adb_remote)
             .toBool();
     return nordictrack_ifit_adb_remote && proform_trainer_9_0;
+#endif
 }
 
 void nordictrackifitadbtreadmill::stopLogcatAdbThread() {

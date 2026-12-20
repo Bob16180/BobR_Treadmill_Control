@@ -63,6 +63,8 @@ class nordictrackifitadbtreadmill : public treadmill {
     nordictrackifitadbtreadmill(bool noWriteResistance, bool noHeartService);
     bool connected() override;
     bool canStartStop() override;
+    bool machineIsMoving() override;
+    VirtualTreadmillControl virtualTreadmillControl() const override;
     double minStepSpeed() override { return 0.1; }
 
   private:

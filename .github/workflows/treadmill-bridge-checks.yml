@@ -1,0 +1,39 @@
+name: Treadmill bridge checks
+
+on:
+  push:
+    branches:
+      - bob16180-qz-treadmill-bridge
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  safety-policy:
+    name: Compile and test incline safety policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile standalone safety checks
+        run: c++ -std=c++17 -Wall -Wextra -Werror -Isrc tst/Devices/TreadmillBridgeSafetyStandalone.cpp -o "$RUNNER_TEMP/treadmill-bridge-safety-test"
+      - name: Run standalone safety checks
+        run: "$RUNNER_TEMP/treadmill-bridge-safety-test"
+      - name: Validate Android app identity
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = ET.parse("src/android/AndroidManifest.xml").getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          application = root.find("application")
+          assert application is not None
+          activity = application.find("activity")
+          assert activity is not None
+          assert application.get(android + "label") == "QZ Treadmill Bridge"
+          assert activity.get(android + "label") == "QZ Treadmill Bridge"
+          assert 'applicationId = "org.bob16180.qztreadmillbridge"' in Path("src/android/build.gradle").read_text()
+          PY

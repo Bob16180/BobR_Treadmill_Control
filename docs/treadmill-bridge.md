@@ -18,7 +18,7 @@ The upstream source revision used here has a generic FitPro protocol path but no
 
 ## Build
 
-The reproducible Android build is the `fitpro-build` job in [`.github/workflows/main.yml`](../.github/workflows/main.yml). Run the workflow manually from the branch containing this source. The job checks out that revision, initializes the upstream submodules, builds the `treadmill` FitPro variant, and uploads `android-debug-fitpro-treadmill.apk` as the `fitpro-treadmill-android-trial` artifact.
+The upstream Android build recipe is the `fitpro-build` job in [`.github/workflows/main.yml`](../.github/workflows/main.yml). This repository's default branch does not yet contain that workflow, so GitHub does not currently offer it for manual dispatch. The separate [Treadmill bridge checks workflow](../.github/workflows/treadmill-bridge-checks.yml) runs focused policy and Android identity checks; it does not build an APK. Do not treat it as Android or treadmill compatibility evidence.
 
 For a local build, use the same toolchain and steps as that workflow:
 
@@ -27,7 +27,7 @@ For a local build, use the same toolchain and steps as that workflow:
 - Android SDK platform `android-37.0`, build tools `36.0.0`, and NDK `21.4.7075529`
 - The QZ submodules and bundled qHttpServer headers used by the workflow
 
-Initialize the source dependencies with `git submodule update --init --recursive`, install the listed toolchain, and follow the workflow's FitPro build and Android packaging steps. The build uses the `QZ_TREADMILL_BRIDGE_SAFE_MODE` definition in `src/qdomyos-zwift.pri`; do not remove it. The generated APK has a separate application ID (`org.bob16180.qztreadmillbridge`) so it does not share Android application data with the upstream QZ package.
+Initialize the source dependencies with `git submodule update --init --recursive`, install the listed toolchain, and follow the `fitpro-build` job's FitPro build and Android packaging steps. The build uses the `QZ_TREADMILL_BRIDGE_SAFE_MODE` definition in `src/qdomyos-zwift.pri`; do not remove it. The generated APK has a separate application ID (`org.bob16180.qztreadmillbridge`) so it does not share Android application data with the upstream QZ package.
 
 ## Upstream license
 
